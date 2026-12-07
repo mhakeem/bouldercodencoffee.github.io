@@ -111,4 +111,36 @@ class GenerateEventBuildInputTest < Minitest::Test
     refute_predicate breakfast, :found?
     refute_predicate lunch, :found?
   end
+
+  def test_build_event_details_continues_when_the_webcal_feed_errors
+    entry = {"date" => "2026-08-19", "location" => "The Rayback"}
+    locations_with_webcal = {
+      "The Rayback" => {"website" => "https://www.therayback.com/", "webcal" => "webcal://example.com/feed.ics"}
+    }
+    stub_request(:get, "http://example.com/feed.ics").to_return(status: 500)
+
+    input = nil
+    log = capture_log { input = build_event_details(entry, locations_with_webcal) }
+
+    breakfast, lunch = input.found_events
+    refute_predicate breakfast, :found?
+    refute_predicate lunch, :found?
+    assert_match(/WARN.*webcal lookup failed/, log)
+  end
+
+  def test_build_event_details_continues_when_the_webcal_feed_is_unparseable
+    entry = {"date" => "2026-08-19", "location" => "The Rayback"}
+    locations_with_webcal = {
+      "The Rayback" => {"website" => "https://www.therayback.com/", "webcal" => "webcal://example.com/feed.ics"}
+    }
+    stub_request(:get, "http://example.com/feed.ics").to_return(status: 200, body: "<html>not a calendar</html>")
+
+    input = nil
+    log = capture_log { input = build_event_details(entry, locations_with_webcal) }
+
+    breakfast, lunch = input.found_events
+    refute_predicate breakfast, :found?
+    refute_predicate lunch, :found?
+    assert_match(/WARN.*webcal lookup failed/, log)
+  end
 end

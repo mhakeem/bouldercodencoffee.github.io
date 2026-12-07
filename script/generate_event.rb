@@ -15,6 +15,7 @@ require "optparse"
 
 require_relative "lib/paths"
 require_relative "lib/wednesday"
+require_relative "lib/app_logger"
 require_relative "value_objects/event_details"
 require_relative "services/webcal_event_finder_service"
 require_relative "services/content/event_content_service"
@@ -63,6 +64,18 @@ def page_title(entry)
   entry["reason"] ? "No Meetup This Week (#{entry["reason"]})" : "No Meetup This Week"
 end
 
+# The venue calendar is optional, so a feed failure degrades to no events.
+#
+# @param url [String] venue webcal feed URL from locations.yml
+# @param date [String] YYYY-MM-DD
+# @return [Array<WebcalEvent, NullWebcalEvent>, nil] nil on any feed failure
+def find_events(url, date)
+  WebcalEventFinderService.new(url).search_events(Date.parse(date))
+rescue => e
+  AppLogger.instance.warn "generate_event: webcal lookup failed for #{url} (#{e.class}: #{e.message}); continuing without it"
+  nil
+end
+
 # @param entry [Hash] events.yml entry
 # @param locations [Hash] locations.yml locations, keyed by name
 # @return [EventDetails]
@@ -75,7 +88,7 @@ def build_event_details(entry, locations)
 
   found_events = nil
   if !cancelled && location["webcal"]
-    found_events = WebcalEventFinderService.new(location["webcal"]).search_events(Date.parse(entry["date"]))
+    found_events = find_events(location["webcal"], entry["date"])
   end
 
   EventDetails.new(
