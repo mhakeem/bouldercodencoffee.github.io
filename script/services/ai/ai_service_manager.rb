@@ -28,7 +28,7 @@ module AiServiceManager
   # @return [#generate_content] the configured service (defaults to ClaudeService)
   def self.build
     provider = env_or_default("AI_PROVIDER", "claude")
-    return ClaudeService.new if provider == "claude"
+    return ClaudeService.new(model: env_or_default("AI_MODEL", ClaudeService::DEFAULT_MODEL)) if provider == "claude"
 
     config = PROVIDERS.fetch(provider) do
       raise "Unknown AI_PROVIDER: #{provider.inspect} (expected claude, #{PROVIDERS.keys.join(", ")})"

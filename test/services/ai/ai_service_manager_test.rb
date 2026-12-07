@@ -38,6 +38,14 @@ class AiServiceManagerTest < Minitest::Test
     end
   end
 
+  def test_ai_model_overrides_the_claude_default
+    with_env("AI_PROVIDER" => "claude", "ANTHROPIC_API_KEY" => "test-key", "AI_MODEL" => "claude-sonnet-4-5") do
+      client = AiServiceManager.build
+
+      assert_equal "claude-sonnet-4-5", client.instance_variable_get(:@model)
+    end
+  end
+
   def test_raises_for_an_unknown_provider
     with_env("AI_PROVIDER" => "does-not-exist") do
       assert_raises(RuntimeError) { AiServiceManager.build }
