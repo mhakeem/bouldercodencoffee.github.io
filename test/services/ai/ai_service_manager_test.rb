@@ -10,6 +10,12 @@ class AiServiceManagerTest < Minitest::Test
     end
   end
 
+  def test_defaults_to_claude_when_ai_provider_is_empty
+    with_env("AI_PROVIDER" => "", "ANTHROPIC_API_KEY" => "test-key") do
+      assert_instance_of ClaudeService, AiServiceManager.build
+    end
+  end
+
   def test_builds_a_chat_completions_service_for_a_known_provider
     with_env("AI_PROVIDER" => "groq", "GROQ_API_KEY" => "test-key") do
       assert_instance_of ChatCompletionsService, AiServiceManager.build
@@ -21,6 +27,14 @@ class AiServiceManagerTest < Minitest::Test
       client = AiServiceManager.build
 
       assert_equal "custom-model", client.instance_variable_get(:@model)
+    end
+  end
+
+  def test_uses_the_provider_default_model_when_ai_model_is_empty
+    with_env("AI_PROVIDER" => "groq", "GROQ_API_KEY" => "test-key", "AI_MODEL" => "") do
+      client = AiServiceManager.build
+
+      assert_equal "openai/gpt-oss-120b", client.instance_variable_get(:@model)
     end
   end
 

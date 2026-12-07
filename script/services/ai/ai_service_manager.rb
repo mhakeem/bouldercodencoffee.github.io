@@ -27,7 +27,7 @@ module AiServiceManager
   # Builds the AI service configured via the AI_PROVIDER and AI_MODEL env vars.
   # @return [#generate_content] the configured service (defaults to ClaudeService)
   def self.build
-    provider = ENV.fetch("AI_PROVIDER", "claude")
+    provider = env_or_default("AI_PROVIDER", "claude")
     return ClaudeService.new if provider == "claude"
 
     config = PROVIDERS.fetch(provider) do
@@ -36,8 +36,19 @@ module AiServiceManager
 
     ChatCompletionsService.new(
       base_url: config[:base_url],
-      model: ENV.fetch("AI_MODEL", config[:default_model]),
+      model: env_or_default("AI_MODEL", config[:default_model]),
       api_key_env: config[:api_key_env]
     )
   end
+
+  # GitHub Actions sets an env var to "" when the repo variable it references
+  # is unset, so ENV.fetch would return "" and skip the caller's default.
+  # @param name [String]
+  # @param default [String]
+  # @return [String]
+  def self.env_or_default(name, default)
+    value = ENV[name].to_s.strip
+    value.empty? ? default : value
+  end
+  private_class_method :env_or_default
 end
