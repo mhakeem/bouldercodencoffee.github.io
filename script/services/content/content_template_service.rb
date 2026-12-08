@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "date"
+require_relative "../../lib/announcement"
 require_relative "../../value_objects/event_details"
 
 # Fills a static template from event/location data only.
@@ -26,10 +27,20 @@ class ContentTemplateService
     @event = event
   end
 
-  # @return [String] the announcement text
+  # @return [String] the announcement text, never over Announcement::MAX_LENGTH
   def build_content
     return cancellation_content if event.cancelled?
 
+    text = assemble(include_food_truck: true)
+    return text if text.length <= Announcement::MAX_LENGTH
+
+    # The truck blurb is the only unbounded part, so drop it rather than cut copy.
+    assemble(include_food_truck: false)
+  end
+
+  private
+
+  def assemble(include_food_truck:)
     lines = []
     lines << "🎉 #{event.highlight} 🎉" if event.highlight
     lines << rotating(HOOKS)
@@ -37,12 +48,10 @@ class ContentTemplateService
     lines << "💻☕️ Code && Coffee is tomorrow (#{day_name}) at #{event.location_name} - 8am start!"
     lines << ""
     lines << rotating(CTAS)
-    lines << "" << food_truck_line if food_truck_line
+    lines << "" << food_truck_line if include_food_truck && food_truck_line
     lines << "" << "See you there! 🧑‍💻👩‍💻👨‍💻"
     lines.join("\n")
   end
-
-  private
 
   def cancellation_content
     message = "No Code && Coffee this week"

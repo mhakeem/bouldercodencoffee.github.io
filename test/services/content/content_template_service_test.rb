@@ -16,12 +16,12 @@ class ContentTemplateServiceTest < Minitest::Test
     )
   end
 
-  def found_lunch
+  def found_lunch(description: "Fresh handrolls and sushi")
     lunch = WebcalEvent.allocate
     lunch.instance_variable_set(:@summary, "Temaki Tornado")
     lunch.instance_variable_set(:@start, Time.new(2026, 8, 19, 12, 0))
     lunch.instance_variable_set(:@end, Time.new(2026, 8, 19, 13, 0))
-    lunch.instance_variable_set(:@description, "Fresh handrolls and sushi")
+    lunch.instance_variable_set(:@description, description)
     lunch
   end
 
@@ -60,6 +60,15 @@ class ContentTemplateServiceTest < Minitest::Test
     content = ContentTemplateService.new(@event).build_content
 
     refute_includes content, "food truck"
+  end
+
+  def test_build_content_drops_the_food_truck_line_when_it_would_exceed_the_limit
+    event = EventDetails.new(**@event.to_h.merge(found_events: [NullWebcalEvent.new, found_lunch(description: "x" * 1000)]))
+    content = ContentTemplateService.new(event).build_content
+
+    assert_operator content.length, :<=, Announcement::MAX_LENGTH
+    refute_includes content, "food truck"
+    assert_includes content, "🧑‍💻👩‍💻👨‍💻"
   end
 
   def test_build_content_for_cancelled_event_includes_reason

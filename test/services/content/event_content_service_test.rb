@@ -68,4 +68,25 @@ class EventContentServiceTest < Minitest::Test
       EventContentService.new(event, ai_client: StubAiClient.new("unused")).generate
     end
   end
+
+  def test_uses_ai_response_at_exactly_the_limit
+    client = StubAiClient.new("x" * Announcement::MAX_LENGTH)
+
+    content = EventContentService.new(build_event, ai_client: client).generate
+
+    assert_equal Announcement::MAX_LENGTH, content.length
+  end
+
+  def test_falls_back_to_template_when_ai_output_exceeds_the_limit
+    client = StubAiClient.new("x" * (Announcement::MAX_LENGTH + 1))
+    content = nil
+    log = capture_log do
+      content = EventContentService.new(build_event, ai_client: client).generate
+    end
+
+    assert_includes content, "The Rayback"
+    refute_includes content, "x" * 10
+    assert_includes log, "falling back to template"
+    assert_operator content.length, :<=, Announcement::MAX_LENGTH
+  end
 end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "date"
+require_relative "../../lib/announcement"
 
 # Builds the AI prompt text for an event's announcement, voice matched to
 # real past posts from https://ruby.social/@codencoffee. See EventContentService.
@@ -107,7 +108,7 @@ class EventPromptBuilder
       6. No links, no hashtags. Never use an em dash (—) anywhere in the text; use a hyphen (-), a
          comma, or a new sentence instead.
       7. Plain text only, roughly the same length as the examples (comfortably under Mastodon's
-         500 character limit, a hard rule for every use of this text, not just the social posts).
+         #{Announcement::MAX_LENGTH} character limit, a hard rule for every use of this text, not just the social posts).
       8. Separate every paragraph (the announcement line, the call to action, the food truck
          block, the sign-off) with one completely blank line, i.e. a real "\n\n" between them,
          exactly like the blank lines between paragraphs in the examples below. Do not run
@@ -145,7 +146,7 @@ class EventPromptBuilder
       it fits naturally, but don't force a joke if the reason sounds serious (e.g. bad weather,
       safety). End with a sign-off containing "🧑‍💻👩‍💻👨‍💻". No links, no hashtags. Never use an
       em dash (—) anywhere in the text; use a hyphen (-), a comma, or a new sentence instead. Plain
-      text only, comfortably under Mastodon's 500 character limit.
+      text only, comfortably under Mastodon's #{Announcement::MAX_LENGTH} character limit.
 
       If the message spans more than one paragraph, separate paragraphs with one completely blank
       line (a real "\n\n"), never with trailing spaces at the end of a line.
