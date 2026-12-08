@@ -3,6 +3,7 @@
 require_relative "../ai/ai_service_manager"
 require_relative "../../lib/announcement"
 require_relative "../../lib/app_logger"
+require_relative "../../lib/plain_text"
 require_relative "content_template_service"
 require_relative "event_prompt_builder"
 
@@ -34,7 +35,7 @@ class EventContentService
   # @param prompt [String]
   # @return [String, nil] the AI text, or nil when it failed or ran too long
   def generate_with_ai(prompt)
-    content = ai_client.generate_content(prompt).strip
+    content = PlainText.replace_typographic_punctuation(ai_client.generate_content(prompt).strip)
     return content if content.length <= Announcement::MAX_LENGTH
 
     AppLogger.instance.warn \

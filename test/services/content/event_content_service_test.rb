@@ -89,4 +89,24 @@ class EventContentServiceTest < Minitest::Test
     assert_includes log, "falling back to template"
     assert_operator content.length, :<=, Announcement::MAX_LENGTH
   end
+
+  def test_normalizes_typographic_punctuation_from_the_ai
+    client = StubAiClient.new("Coffee — code ’n’ stuff …")
+
+    content = EventContentService.new(build_event, ai_client: client).generate
+
+    assert_equal "Coffee - code 'n' stuff ...", content
+  end
+
+  def test_length_check_runs_after_normalization
+    # 500 characters raw, but the two ellipses expand to six dots
+    client = StubAiClient.new(("x" * 498) + "……")
+    content = nil
+    log = capture_log do
+      content = EventContentService.new(build_event, ai_client: client).generate
+    end
+
+    assert_includes content, "The Rayback"
+    assert_includes log, "falling back to template"
+  end
 end
