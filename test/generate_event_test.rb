@@ -78,6 +78,29 @@ class GenerateEventSkipTest < Minitest::Test
   end
 end
 
+class GenerateEventWriteTest < Minitest::Test
+  def written(entry)
+    Dir.mktmpdir do |dir|
+      path = write_event_file(entry, "body", events_dir: dir)
+      File.read(path)
+    end
+  end
+
+  def test_winter_meeting_date_uses_mountain_standard_time
+    content = written({"date" => "2026-12-09", "location" => "The Rayback"})
+
+    assert_includes content, "meeting_date: 2026-12-09 08:00:00"
+    assert_includes content, "-07:00"
+  end
+
+  def test_summer_meeting_date_uses_mountain_daylight_time
+    content = written({"date" => "2026-08-19", "location" => "The Rayback"})
+
+    assert_includes content, "meeting_date: 2026-08-19 08:00:00"
+    assert_includes content, "-06:00"
+  end
+end
+
 class GenerateEventBuildInputTest < Minitest::Test
   def locations
     {"The Rayback" => {"website" => "https://www.therayback.com/"}}

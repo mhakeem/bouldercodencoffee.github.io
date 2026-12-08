@@ -16,6 +16,7 @@ require "optparse"
 require_relative "lib/paths"
 require_relative "lib/wednesday"
 require_relative "lib/app_logger"
+require_relative "lib/mountain_time"
 require_relative "value_objects/event_details"
 require_relative "services/webcal_event_finder_service"
 require_relative "services/content/event_content_service"
@@ -106,9 +107,10 @@ end
 
 # @param entry [Hash] events.yml entry
 # @param content [String] announcement text (page body and `social_post` frontmatter)
+# @param events_dir [String]
 # @return [String] path to the written file
-def write_event_file(entry, content)
-  meeting_time = Time.parse("#{entry["date"]} 08:00:00 -0600")
+def write_event_file(entry, content, events_dir: Paths::EVENTS_DIR)
+  meeting_time = MountainTime.on(entry["date"])
   frontmatter = {
     "layout" => "event",
     "title" => page_title(entry),
@@ -124,7 +126,7 @@ def write_event_file(entry, content)
   }
   frontmatter["highlight"] = entry["highlight"] if entry["highlight"]
 
-  path = event_file_path(entry["date"], entry["location"])
+  path = event_file_path(entry["date"], entry["location"], events_dir: events_dir)
   FileUtils.mkdir_p(File.dirname(path))
   File.write(path, "#{frontmatter.to_yaml}---\n\n#{content}\n")
   path
