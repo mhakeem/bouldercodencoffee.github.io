@@ -42,6 +42,16 @@ def find_event_for_date(events, date)
   events.find { |e| e["date"] == date }
 end
 
+# Every Wednesday needs an entry, skip weeks included.
+#
+# @param date [String] YYYY-MM-DD
+# @raise [SystemExit] status 1
+def missing_week!(date)
+  warn "No event scheduled for #{date} in #{Paths::EVENTS_YAML}. " \
+       "Every Wednesday needs an entry, skip weeks included."
+  exit 1
+end
+
 # Validates strict ISO-8601 up front, since Date.parse/Time.parse used
 # downstream are lenient and would otherwise let a malformed date silently
 # fail to string-match in find_event_for_date and produce a no-op.
@@ -146,10 +156,7 @@ def main
   validate_event_dates!(events)
 
   entry = find_event_for_date(events, target_date)
-  unless entry
-    puts "No event scheduled for #{target_date} in #{Paths::EVENTS_YAML}. Nothing to do."
-    return
-  end
+  missing_week!(target_date) unless entry
 
   path = event_file_path(entry["date"], entry["location"])
   if File.exist?(path)

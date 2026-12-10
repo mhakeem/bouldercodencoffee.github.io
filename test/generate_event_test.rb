@@ -29,6 +29,13 @@ class GenerateEventSelectionTest < Minitest::Test
     assert_nil find_event_for_date(events, "2026-08-26")
   end
 
+  def test_missing_week_exits_non_zero_and_names_the_date
+    assert_output(nil, /2027-06-02.*events\.yml/) do
+      error = assert_raises(SystemExit) { missing_week!("2027-06-02") }
+      assert_equal 1, error.status
+    end
+  end
+
   def test_validate_event_dates_accepts_well_formed_iso8601_dates
     events = [{"date" => "2026-08-19", "location" => "The Rayback"}]
 
