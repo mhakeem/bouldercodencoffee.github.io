@@ -65,7 +65,9 @@ jobs:
 
       - name: Post to Mastodon + Slack (diffed files)
         if: inputs.event_file == '' && steps.changed.outputs.files != ''
+        env:
+          CHANGED_FILES: ${{ steps.changed.outputs.files }}
         run: |
-          echo "${{ steps.changed.outputs.files }}" | while IFS= read -r file; do
+          while IFS= read -r file; do
             [ -n "$file" ] && ruby script/publish_social_post.rb "$file"
-          done
+          done <<< "$CHANGED_FILES"
