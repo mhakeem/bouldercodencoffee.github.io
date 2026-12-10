@@ -1,8 +1,7 @@
 name: Generate event (auto-commit)
 
-# Fully-automatic alternative to generate-event-pr.yml — commits the
-# generated event page (with its social_post frontmatter) straight to
-# master, then calls gh-pages.yml and post-to-socials.yml directly as
+# Generates the event page (body + social_post together, from the same event
+# data), commits it, then calls gh-pages.yml and post-to-socials.yml directly as
 # reusable jobs (rather than relying on push/workflow_run events) since a
 # GITHUB_TOKEN-authored push here does not trigger other workflows' push
 # listeners.
@@ -41,7 +40,7 @@ jobs:
 
       - name: Generate next event page
         id: generate
-        run: ruby script/generate_event.rb --mode=direct
+        run: ruby script/generate_event.rb
 
       - name: Commit and push
         id: commit

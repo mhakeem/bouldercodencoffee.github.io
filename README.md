@@ -117,7 +117,7 @@ with rendering the site.
   upcoming Wednesday (next Wednesday from today, inclusive) and looks up the
   `events.yml` entry for that exact date, not "the earliest entry without a
   page yet."
-  - No match → the run does nothing (no page, no post).
+  - No match → the run exits non-zero and names the missing date.
   - Page already exists for that date → the run logs it and exits without
     regenerating.
 - The text itself comes from `EventContentService`, which asks an AI
@@ -168,12 +168,6 @@ ruby script/generate_event.rb
 # Generate for a specific date instead of "next Wednesday," e.g. to test
 # on demand, or for a same-day cancellation you're adding right now
 ruby script/generate_event.rb --date=2026-08-19
-
-# Mode only affects what the calling GitHub Actions workflow does with the
-# output (open a PR vs. commit straight to master); locally it just labels
-# the log output
-ruby script/generate_event.rb --mode=pr
-ruby script/generate_event.rb --mode=direct
 
 # Post an already-generated page's social_post field to Mastodon + Slack.
 # Only run this against a page that has actually deployed
@@ -316,7 +310,7 @@ entry with `skip: true` and a freeform `reason`:
 
 | Workflow                         | Trigger                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate-event-auto-commit.yml` | Tuesdays ~noon Mountain, or manual `workflow_dispatch`            | Runs `generate_event.rb --mode=direct`, commits the generated page straight to `master`, then calls `gh-pages.yml` and `post-to-socials.yml` as `needs:`-chained jobs in the same run (passing the new commit's SHA as `ref`).                                                                                                                                                                 |
+| `generate-event-auto-commit.yml` | Tuesdays ~noon Mountain, or manual `workflow_dispatch`            | Runs `generate_event.rb`, commits the generated page straight to `master`, then calls `gh-pages.yml` and `post-to-socials.yml` as `needs:`-chained jobs in the same run (passing the new commit's SHA as `ref`).                                                                                                                                                                 |
 | `gh-pages.yml`                   | Push to `master` touching site-relevant paths, or `workflow_call` | Builds and deploys the site to GitHub Pages. Accepts an optional `ref` input so a reusable-call checkout builds the calling job's new commit instead of the run's original triggering SHA.                                                                                                                                                                                                     |
 | `post-to-socials.yml`            | `workflow_run` after `gh-pages.yml` deploys, or `workflow_call`   | Posts a page's `social_post` frontmatter to Mastodon + Slack. Via `workflow_run` it diffs the deployed commit for changed `src/_events/*.md` files; via `workflow_call` (from `generate-event-auto-commit.yml`) it's given the exact `event_file` + `ref` directly, skipping the diff. Either way, this is the only place a post actually goes out, and only after the site is confirmed live. |
 

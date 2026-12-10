@@ -5,7 +5,7 @@
 # Selection is by the upcoming meetup date (next Wednesday), not "earliest pending
 # entry" — this avoids generating a page early when a week is skip: true.
 #
-# Usage: script/generate_event.rb [--mode=pr|direct] [--date=YYYY-MM-DD]
+# Usage: script/generate_event.rb [--date=YYYY-MM-DD]
 
 require "bundler/setup"
 require "yaml"
@@ -143,10 +143,8 @@ def write_event_file(entry, content, events_dir: Paths::EVENTS_DIR)
 end
 
 def main
-  mode = "pr"
   date_override = nil
   OptionParser.new do |opts|
-    opts.on("--mode=MODE") { |m| mode = m }
     opts.on("--date=DATE") { |d| date_override = d }
   end.parse!(ARGV)
 
@@ -169,8 +167,8 @@ def main
   content = EventContentService.new(input).generate
   written_path = write_event_file(entry, content)
 
-  puts "Generated #{written_path} (mode=#{mode})"
-  # Consumed by the calling workflow to PR/commit the file and stamp the meetup date.
+  puts "Generated #{written_path}"
+  # Consumed by the calling workflow to commit the file and stamp the meetup date.
   if ENV["GITHUB_OUTPUT"]
     File.write(ENV["GITHUB_OUTPUT"], "event_file=#{written_path}\nevent_date=#{target_date}\n", mode: "a")
   end
