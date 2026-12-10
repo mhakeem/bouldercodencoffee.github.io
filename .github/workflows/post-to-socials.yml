@@ -50,10 +50,12 @@ jobs:
         if: inputs.event_file == ''
         id: changed
         run: |
-          files=$(git diff --name-only HEAD~1 HEAD -- 'src/_events/*.md' || true)
-          echo "files<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$files" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
+          files=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- 'src/_events/*.md' || true)
+          {
+            echo "files<<EOF"
+            echo "$files"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Post to Mastodon + Slack
         if: inputs.event_file != ''
