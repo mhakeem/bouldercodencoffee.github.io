@@ -28,7 +28,7 @@ class PostedLedger
   #
   # @param page [String]
   # @param platform [Symbol]
-  # @param ref [String, Hash, nil] message URL or per-channel ids
+  # @param ref [String, nil] message URL or Slack ts
   # @return [void]
   def record(page:, platform:, ref:)
     (@entries[page] ||= {})[platform.to_s] = ref

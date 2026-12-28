@@ -62,7 +62,7 @@ module PublishSocialPost
   # @param ledger [PostedLedger]
   # @return [Boolean] whether every attempted platform succeeded
   def self.announce(page, message, ledger:)
-    platforms = SocialMediaServiceManager::PLATFORMS.reject { |name, _| ledger.posted?(page, name) }
+    platforms = SocialMediaServiceManager.platforms.reject { |name, _| ledger.posted?(page, name) }
     return true if platforms.empty?
 
     results = SocialMediaServiceManager.post_to_all(message, platforms: platforms)

@@ -163,10 +163,11 @@ events. See [Automation workflows](#automation-workflows) for what each
 workflow actually does.
 
 Posting is idempotent by ledger: `posted.yml` records a reference per page and
-platform (the Mastodon status URL, the Slack message `ts`), and the script posts
-only the pairs missing from it. A re-run after one platform fails reaches only
-the platform that failed, and a deploy that got cancelled doesn't lose its
-announcement, since the next run still finds the page unposted.
+target (`mastodon`, or `slack:<channel>`), namely the Mastodon status URL and
+each Slack message `ts`, and the script posts only the targets missing from it.
+A re-run after one target fails reaches only that target, and a deploy that got
+cancelled doesn't lose its announcement, since the next run still finds the
+page unposted.
 
 ### Automation commands
 
@@ -295,9 +296,9 @@ provider and just one social platform to start, and add the rest later.
   `wifi_notes`, and an optional `webcal:` ICS feed URL for the food-truck
   lookup.
 - `data/social_automation/posted.yml`: which pages have been announced, and to
-  which platform. Written by `publish_social_post.rb` and committed by
-  `post-to-socials.yml`. Deleting an entry makes that page post to that
-  platform again on the next run.
+  which target (`mastodon` or `slack:<channel>`). Written by
+  `publish_social_post.rb` and committed by `post-to-socials.yml`. Deleting an
+  entry makes that page post to that target again on the next run.
 
 ### Skip weeks / cancellations
 

@@ -10,14 +10,18 @@ class PublishSocialPostTest < Minitest::Test
   FIXTURE_WITHOUT_POST = File.join(__dir__, "fixtures", "event_without_social_post.md")
   MESSAGE = "Code && Coffee is tomorrow (Wednesday) at The Rayback - 8am start!"
   TOMORROW = Time.now + (24 * 60 * 60)
+  PAGE = "event_with_social_post"
 
   def setup
     @tmp = Dir.mktmpdir
     @events = File.join(@tmp, "events")
     FileUtils.mkdir_p(@events)
+    @slack_channels = ENV["SLACK_CHANNELS"]
+    ENV["SLACK_CHANNELS"] = "general"
   end
 
   def teardown
+    ENV["SLACK_CHANNELS"] = @slack_channels
     FileUtils.remove_entry(@tmp)
   end
 
@@ -42,14 +46,16 @@ class PublishSocialPostTest < Minitest::Test
   end
 
   # Stubs post_to_all, exposing the platforms it was asked for.
-  def with_platforms(results)
+  def with_platforms(results, channels: "general")
     asked = nil
     stub = lambda do |message, platforms:|
       asked = {message: message, platforms: platforms.keys}
       results
     end
 
-    SocialMediaServiceManager.stub(:post_to_all, stub) { yield -> { asked } }
+    with_env("SLACK_CHANNELS" => channels) do
+      SocialMediaServiceManager.stub(:post_to_all, stub) { yield -> { asked } }
+    end
   end
 
   def test_raises_when_file_has_no_social_post_field
@@ -60,43 +66,43 @@ class PublishSocialPostTest < Minitest::Test
   end
 
   def test_posts_the_message_and_prints_confirmation
-    results = [PostResult.success(:slack), PostResult.success(:mastodon, ref: "https://example/1")]
+    results = [PostResult.success(:"slack:general"), PostResult.success(:mastodon, ref: "https://example/1")]
 
     with_platforms(results) do |asked|
       out, = capture_io { PublishSocialPost.call([FIXTURE_WITH_POST], ledger: ledger) }
 
       assert_includes out, "Posted: #{MESSAGE}"
-      assert_equal %i[mastodon slack], asked.call[:platforms].sort
+      assert_equal %w[mastodon slack:general], asked.call[:platforms].map(&:to_s).sort
     end
   end
 
-  def test_records_each_platform_that_succeeded
-    results = [PostResult.success(:slack, ref: {"general" => "123.456"}), PostResult.success(:mastodon, ref: "https://example/1")]
+  def test_records_each_target_that_succeeded
+    results = [PostResult.success(:"slack:general", ref: "123.456"), PostResult.success(:mastodon, ref: "https://example/1")]
 
     with_platforms(results) do
       capture_io { PublishSocialPost.call([FIXTURE_WITH_POST], ledger: ledger) }
     end
 
     reloaded = PostedLedger.new(File.join(@tmp, "posted.yml"))
-    assert reloaded.posted?("event_with_social_post", :slack)
-    assert reloaded.posted?("event_with_social_post", :mastodon)
-    assert_equal({"general" => "123.456"}, reloaded.entries["event_with_social_post"]["slack"])
-    assert_equal "https://example/1", reloaded.entries["event_with_social_post"]["mastodon"]
+    assert reloaded.posted?(PAGE, :"slack:general")
+    assert reloaded.posted?(PAGE, :mastodon)
+    assert_equal "123.456", reloaded.entries[PAGE]["slack:general"]
+    assert_equal "https://example/1", reloaded.entries[PAGE]["mastodon"]
   end
 
-  def test_skips_a_platform_already_recorded
-    ledger.record(page: "event_with_social_post", platform: :mastodon, ref: "https://example/1")
+  def test_skips_a_target_already_recorded
+    ledger.record(page: PAGE, platform: :mastodon, ref: "https://example/1")
 
-    with_platforms([PostResult.success(:slack)]) do |asked|
+    with_platforms([PostResult.success(:"slack:general")]) do |asked|
       capture_io { PublishSocialPost.call([FIXTURE_WITH_POST], ledger: ledger) }
 
-      assert_equal [:slack], asked.call[:platforms]
+      assert_equal [:"slack:general"], asked.call[:platforms]
     end
   end
 
-  def test_does_nothing_when_every_platform_is_recorded
-    ledger.record(page: "event_with_social_post", platform: :mastodon, ref: "https://example/1")
-    ledger.record(page: "event_with_social_post", platform: :slack, ref: {})
+  def test_does_nothing_when_every_target_is_recorded
+    ledger.record(page: PAGE, platform: :mastodon, ref: "https://example/1")
+    ledger.record(page: PAGE, platform: :"slack:general", ref: "123.456")
 
     called = false
     stub = ->(_message, platforms:) { called = true }
@@ -109,28 +115,44 @@ class PublishSocialPostTest < Minitest::Test
     refute called
   end
 
-  def test_exits_nonzero_and_warns_when_a_platform_fails
-    ledger.record(page: "event_with_social_post", platform: :mastodon, ref: "https://example/1")
-    results = [PostResult.success(:slack), PostResult.failure(:mastodon, "401 Unauthorized")]
+  def test_exits_nonzero_and_warns_when_a_target_fails
+    ledger.record(page: PAGE, platform: :mastodon, ref: "https://example/1")
+    results = [PostResult.failure(:"slack:general", "channel_not_found")]
 
     with_platforms(results) do
       _, err = capture_io do
         assert_raises(SystemExit) { PublishSocialPost.call([FIXTURE_WITH_POST], ledger: ledger) }
       end
 
-      assert_includes err, "mastodon: 401 Unauthorized"
+      assert_includes err, "slack:general: channel_not_found"
     end
   end
 
-  def test_records_the_platform_that_worked_when_another_fails
-    ledger.record(page: "event_with_social_post", platform: :slack, ref: {})
-    results = [PostResult.success(:mastodon, ref: "https://example/1"), PostResult.failure(:slack, "token")]
+  def test_records_the_target_that_worked_when_another_fails
+    results = [PostResult.success(:mastodon, ref: "https://example/1"), PostResult.failure(:"slack:general", "token")]
 
     with_platforms(results) do
       capture_io { assert_raises(SystemExit) { PublishSocialPost.call([FIXTURE_WITH_POST], ledger: ledger) } }
     end
 
-    assert PostedLedger.new(File.join(@tmp, "posted.yml")).posted?("event_with_social_post", :mastodon)
+    reloaded = PostedLedger.new(File.join(@tmp, "posted.yml"))
+    assert reloaded.posted?(PAGE, :mastodon)
+    refute reloaded.posted?(PAGE, :"slack:general")
+  end
+
+  def test_retries_only_the_slack_channel_that_failed
+    ledger.record(page: PAGE, platform: :"slack:general", ref: "111.222")
+    results = [PostResult.success(:"slack:random", ref: "333.444"), PostResult.success(:mastodon, ref: "https://example/1")]
+
+    with_platforms(results, channels: "general, random") do |asked|
+      capture_io { PublishSocialPost.call([FIXTURE_WITH_POST], ledger: ledger) }
+
+      assert_equal %w[mastodon slack:random], asked.call[:platforms].map(&:to_s).sort
+    end
+
+    reloaded = PostedLedger.new(File.join(@tmp, "posted.yml"))
+    assert_equal "111.222", reloaded.entries[PAGE]["slack:general"]
+    assert_equal "333.444", reloaded.entries[PAGE]["slack:random"]
   end
 
   def test_posts_every_pending_page

@@ -62,14 +62,17 @@ class PostedLedgerTest < Minitest::Test
 
   def test_keeps_slack_channel_references
     ledger = PostedLedger.new(@path)
-    ledger.record(page: "2026-08-19-the-rayback", platform: :slack, ref: {"general" => "123.456"})
+    ledger.record(page: "2026-08-19-the-rayback", platform: :"slack:general", ref: "123.456")
 
-    assert_equal({"general" => "123.456"}, PostedLedger.new(@path).entries["2026-08-19-the-rayback"]["slack"])
+    reloaded = PostedLedger.new(@path)
+    assert reloaded.posted?("2026-08-19-the-rayback", :"slack:general")
+    assert_equal "123.456", reloaded.entries["2026-08-19-the-rayback"]["slack:general"]
   end
 
   def test_writes_keys_in_a_stable_order
     ledger = PostedLedger.new(@path)
-    ledger.record(page: "2026-08-26-the-rayback", platform: :slack, ref: {"random" => "2", "general" => "1"})
+    ledger.record(page: "2026-08-26-the-rayback", platform: :"slack:random", ref: "2")
+    ledger.record(page: "2026-08-26-the-rayback", platform: :"slack:general", ref: "1")
     ledger.record(page: "2026-08-19-the-rayback", platform: :mastodon, ref: "https://example/1")
 
     written = File.read(@path)
