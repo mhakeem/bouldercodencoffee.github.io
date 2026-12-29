@@ -81,10 +81,8 @@ bin/bridgetown console
 `.github/workflows/gh-pages.yml` builds (`bin/bridgetown deploy`) and
 publishes `output/` to GitHub Pages via `actions/deploy-pages`. It triggers on
 pushes to `master` that touch site-relevant paths (`src/**`, `frontend/**`,
-build/dependency files), and can also be invoked directly as a reusable
-`workflow_call` job, which is how `generate-event-auto-commit.yml` chains
-into it (see [Automation workflows](#automation-workflows)) without waiting
-on a second push event. Requires repo Settings → Pages → source set to
+build/dependency files), and defines a `workflow_call` trigger for reusable
+workflow callers. Requires repo Settings → Pages → source set to
 "GitHub Actions".
 
 > Read the [Bridgetown Deployment Documentation](https://www.bridgetownrb.com/docs/deployment) for more.
@@ -93,19 +91,19 @@ on a second push event. Requires repo Settings → Pages → source set to
 
 `script/` is a self-contained Ruby pipeline, separate from the Bridgetown
 site build, that generates each week's `src/_events/*.md` page and posts the
-announcement to Mastodon (`ruby.social/@codencoffee`) and Slack once the site
-deploys. It shares this repo's `Gemfile` (behind its own groups: `icalendar`,
-`mastodon-api`, `slack-ruby-client`, `tzinfo`) but otherwise has nothing to do
-with rendering the site.
+announcement to Mastodon (`ruby.social/@codencoffee`) and Slack. It shares this
+repo's `Gemfile` (behind its own groups: `icalendar`, `mastodon-api`,
+`slack-ruby-client`, `tzinfo`) but otherwise has nothing to do with rendering
+the site.
 
 ### tldr: adding or changing an event
 
 - Edit `data/social_automation/events.yml`.
 - Copy the entry shape you need from `data/social_automation/events.example.yml`
   (normal week, week with a `highlight`, or skip week).
-- Commit the changes. `generate-event-auto-commit.yml` picks up the matching date on its
-  own on the next Tuesday run.
-- Need it sooner (same-day cancellation, testing)? See
+- Generate the page with `ruby script/generate_event.rb` (or
+  `--date=YYYY-MM-DD`), then commit and push.
+- For a same-day cancellation or testing, see
   [Skip weeks / cancellations](#skip-weeks--cancellations).
 
 ### Implementation Details
@@ -139,35 +137,19 @@ data/social_automation/events.yml + locations.yml
 script/generate_event.rb  ──►  src/_events/YYYY-MM-DD-location.md
         │                         (body + social_post frontmatter)
         ▼
-   git commit (auto-commit workflow)
-        │
-        ▼ (workflow_call, same run)
-   gh-pages.yml deploys the site
-        │
-        ▼ (workflow_call, same run)
-   post-to-socials.yml
+   deploy the site
         │
         ▼
-   script/publish_social_post.rb ──► Mastodon + Slack
+script/publish_social_post.rb ──► Mastodon + Slack
         │
         ▼
-   git commit (posted.yml, same run)
+   git commit (posted.yml)
 ```
-
-`generate-event-auto-commit.yml` chains the deploy and post steps as
-`workflow_call` jobs in one run (`needs:`) instead of relying on
-`gh-pages.yml`'s `push` listener or `post-to-socials.yml`'s `workflow_run`
-listener, because a commit pushed with the default `GITHUB_TOKEN` from
-inside a workflow run doesn't fire other workflows' `push`/`workflow_run`
-events. See [Automation workflows](#automation-workflows) for what each
-workflow actually does.
 
 Posting is idempotent by ledger: `posted.yml` records a reference per page and
 target (`mastodon`, or `slack:<channel>`), namely the Mastodon status URL and
 each Slack message `ts`, and the script posts only the targets missing from it.
-A re-run after one target fails reaches only that target, and a deploy that got
-cancelled doesn't lose its announcement, since the next run still finds the
-page unposted.
+A re-run after one target fails reaches only that target.
 
 ### Automation commands
 
@@ -199,16 +181,8 @@ than one venue (no default to guess wrong from).
 
 ### Environment variables
 
-Set locally via your shell (e.g. `export ANTHROPIC_API_KEY=...` or a `.env`
-file you load yourself, since this repo doesn't auto-load one), or for CI in the
-GitHub repo itself under **Settings → Secrets and variables → Actions**,
-which has two separate tabs:
-
-- **Secrets** tab: for anything sensitive (API keys/tokens). Click **New
-  repository secret**, paste in the name and value. Values are write-only
-  after saving: you can't view them again, only overwrite them.
-- **Variables** tab: for non-sensitive config (`AI_PROVIDER`, `AI_MODEL`,
-  `SLACK_CHANNELS`, `MASTODON_BASE_URL`). Click **New repository variable**.
+Set via your shell (e.g. `export ANTHROPIC_API_KEY=...` or a `.env` file you
+load yourself, since this repo doesn't auto-load one).
 
 | Variable             | Where    | Required                    | Notes                                        |
 | -------------------- | -------- | --------------------------- | -------------------------------------------- |
@@ -297,8 +271,8 @@ provider and just one social platform to start, and add the rest later.
   lookup.
 - `data/social_automation/posted.yml`: which pages have been announced, and to
   which target (`mastodon` or `slack:<channel>`). Written by
-  `publish_social_post.rb` and committed by `post-to-socials.yml`. Deleting an
-  entry makes that page post to that target again on the next run.
+  `publish_social_post.rb`. Deleting an entry makes that page post to that
+  target again on the next run.
 
 ### Skip weeks / cancellations
 
@@ -319,22 +293,14 @@ entry with `skip: true` and a freeform `reason`:
   cancellation message as the no-AI fallback.
 - No separate posting path; this covers both known-ahead skips and
   last-minute cancellations, since it's the same mechanism either way.
-- For a same-day cancellation, don't wait for the Tuesday cron:
-  - Add the entry, then run `generate_event.rb --date=YYYY-MM-DD` locally, **or**
-  - Trigger `generate-event-auto-commit.yml` manually (Actions tab → Run workflow).
+- For a same-day cancellation, add the entry and run
+  `ruby script/generate_event.rb --date=YYYY-MM-DD`, then commit and push.
 
 ### Automation workflows
 
-| Workflow                         | Trigger                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate-event-auto-commit.yml` | Tuesdays ~noon Mountain, or manual `workflow_dispatch`            | Runs `generate_event.rb`, commits the generated page straight to `master`, then calls `gh-pages.yml` and `post-to-socials.yml` as `needs:`-chained jobs in the same run (giving the deploy the new commit's SHA).                                                                                                                                                                                |
-| `gh-pages.yml`                   | Push to `master` touching site-relevant paths, or `workflow_call` | Builds and deploys the site to GitHub Pages. Accepts an optional `ref` input so a reusable-call checkout builds the calling job's new commit instead of the run's original triggering SHA.                                                                                                                                                                                                     |
-| `post-to-socials.yml`            | `workflow_run` after `gh-pages.yml` deploys, or `workflow_call`   | Posts every event page whose `social_post` isn't recorded in `posted.yml` yet, then commits the updated ledger. This is the only place a post actually goes out, and only after the site is confirmed live.                                                                                                                                                                                   |
-
-The workflows that commit (`generate-event-auto-commit.yml`,
-`post-to-socials.yml`) use the built-in `GITHUB_TOKEN` with `contents: write`,
-so there is no token secret to create. If a push ever fails with a 403, check
-**Settings → Actions → General → Workflow permissions**.
+| Workflow       | Trigger                                                           | What it does                                                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gh-pages.yml` | Push to `master` touching site-relevant paths, or `workflow_call` | Builds and deploys the site to GitHub Pages. Accepts an optional `ref` input so a reusable-call checkout builds the calling job's new commit instead of the run's original triggering SHA. |
 
 ## Testing
 
