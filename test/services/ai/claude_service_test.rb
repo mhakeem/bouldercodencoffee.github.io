@@ -7,9 +7,41 @@ class ClaudeServiceTest < Minitest::Test
   def test_generate_content_returns_extracted_text_on_success
     with_env("ANTHROPIC_API_KEY" => "test-key") do
       stub_request(:post, ClaudeService::API_URL)
-        .to_return(status: 200, body: {content: [{text: "Hello world"}]}.to_json)
+        .to_return(status: 200, body: {content: [{type: "text", text: "Hello world"}]}.to_json)
 
       assert_equal "Hello world", ClaudeService.new.generate_content("prompt")
+    end
+  end
+
+  def test_generate_content_picks_text_block_when_thinking_comes_first
+    with_env("ANTHROPIC_API_KEY" => "test-key") do
+      stub_request(:post, ClaudeService::API_URL)
+        .to_return(status: 200, body: {
+          content: [
+            {type: "thinking", thinking: "Let me think"},
+            {type: "text", text: "Hello world"}
+          ]
+        }.to_json)
+
+      assert_equal "Hello world", ClaudeService.new.generate_content("prompt")
+    end
+  end
+
+  def test_generate_content_uses_current_api_version_default_model_and_token_budget
+    with_env("ANTHROPIC_API_KEY" => "test-key") do
+      stub = stub_request(:post, ClaudeService::API_URL)
+        .with(
+          headers: {"anthropic-version" => "2026-10-21"},
+          body: {
+            model: "claude-haiku-5-5",
+            max_tokens: 4096,
+            messages: [{role: "user", content: "prompt"}]
+          }
+        )
+        .to_return(status: 200, body: {content: [{type: "text", text: "Hello world"}]}.to_json)
+
+      assert_equal "Hello world", ClaudeService.new.generate_content("prompt")
+      assert_requested stub
     end
   end
 
