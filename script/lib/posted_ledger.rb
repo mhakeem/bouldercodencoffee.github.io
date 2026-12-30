@@ -6,6 +6,8 @@ require_relative "paths"
 # Which pages reached which platform, so a re-run skips them. Keyed by page
 # basename, with a `:cancelled` suffix for cancellation announcements.
 class PostedLedger
+  HEADER = "# Page basename => platform => reference. Written by publish_social_post.rb.\n"
+
   # @return [Hash] page basename => { platform => reference }
   attr_reader :entries
 
@@ -32,7 +34,7 @@ class PostedLedger
   # @return [void]
   def record(page:, platform:, ref:)
     (@entries[page] ||= {})[platform.to_s] = ref
-    File.write(@path, "#{sorted(@entries).to_yaml}\n")
+    File.write(@path, "#{HEADER}#{sorted(@entries).to_yaml}\n")
   end
 
   private

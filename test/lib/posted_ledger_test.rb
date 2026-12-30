@@ -79,4 +79,12 @@ class PostedLedgerTest < Minitest::Test
     assert_operator written.index("2026-08-19-the-rayback"), :<, written.index("2026-08-26-the-rayback")
     assert_operator written.index("general"), :<, written.index("random")
   end
+
+  def test_record_keeps_the_header_comment
+    ledger = PostedLedger.new(@path)
+    ledger.record(page: "2026-08-19-the-rayback", platform: :mastodon, ref: "https://example/1")
+
+    first_line = File.readlines(@path).first
+    assert_equal "# Page basename => platform => reference. Written by publish_social_post.rb.\n", first_line
+  end
 end
