@@ -36,6 +36,14 @@ def event_file_path(date, location_name, events_dir: Paths::EVENTS_DIR)
   File.join(events_dir, "#{date}-#{slugify(location_name)}.md")
 end
 
+# @param date [String] YYYY-MM-DD
+# @param location_name [String]
+# @return [String]
+def event_permalink(date, location_name)
+  year, month, day = date.split("-")
+  "/events/#{year}/#{month}/#{day}/#{slugify(location_name)}/"
+end
+
 # @param events [Array<Hash>]
 # @param date [String] YYYY-MM-DD
 # @return [Hash, nil]
@@ -143,6 +151,7 @@ def write_event_file(entry, content, events_dir: Paths::EVENTS_DIR)
   frontmatter = {
     "layout" => "event",
     "title" => page_title(entry),
+    "permalink" => event_permalink(entry["date"], entry["location"]),
     "author" => "Automation",
     # Real Time object, not a string, so Psych emits an unquoted YAML timestamp
     # that Bridgetown's frontmatter parser reads back as Time (`data.date.strftime`

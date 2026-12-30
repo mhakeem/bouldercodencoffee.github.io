@@ -123,6 +123,13 @@ class GenerateEventWriteTest < Minitest::Test
     end
   end
 
+  def written_frontmatter(entry)
+    Dir.mktmpdir do |dir|
+      path = write_event_file(entry, "body", events_dir: dir)
+      Frontmatter.read(path).first
+    end
+  end
+
   def test_winter_meeting_date_uses_mountain_standard_time
     content = written({"date" => "2026-12-09", "location" => "The Rayback"})
 
@@ -161,6 +168,18 @@ class GenerateEventWriteTest < Minitest::Test
 
     refute_includes content, "cancelled:"
     refute_includes content, "cancellation_reason"
+  end
+
+  def test_permalink_uses_meeting_date_and_location_slug
+    frontmatter = written_frontmatter({"date" => "2027-01-06", "location" => "The Rayback"})
+
+    assert_equal "/events/2027/01/06/the-rayback/", frontmatter["permalink"]
+  end
+
+  def test_permalink_slugifies_multiword_location_names
+    frontmatter = written_frontmatter({"date" => "2024-10-06", "location" => "Sanitas Brewing Company"})
+
+    assert_equal "/events/2024/10/06/sanitas-brewing-company/", frontmatter["permalink"]
   end
 end
 
