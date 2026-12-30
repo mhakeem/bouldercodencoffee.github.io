@@ -232,7 +232,8 @@ class GenerateEventBuildInputTest < Minitest::Test
 end
 
 class GenerateEventExistingPageTest < Minitest::Test
-  ENTRY = {"date" => "2027-01-06", "location" => "The Rayback"}
+  NORMAL_ENTRY = {"date" => "2027-01-06", "location" => "The Rayback"}
+  SKIP_ENTRY = {"date" => "2027-01-06", "location" => "The Rayback", "skip" => true, "reason" => "Snow"}
 
   def setup
     @tmp_dir = Dir.mktmpdir
@@ -248,16 +249,42 @@ class GenerateEventExistingPageTest < Minitest::Test
   end
 
   def test_existing_page_outputs_event_file_and_date_for_reruns
-    path = write_page(ENTRY)
+    path = write_page(NORMAL_ENTRY)
     complete = nil
     out = nil
 
     with_env("GITHUB_OUTPUT" => @output_path) do
-      out, = capture_io { complete = existing_page_complete?(path, ENTRY["date"]) }
+      out, = capture_io { complete = existing_page_complete?(path, NORMAL_ENTRY, NORMAL_ENTRY["date"]) }
     end
 
     assert complete
     assert_includes out, "already exists"
+    assert_equal "event_file=#{path}\nevent_date=2027-01-06\n", File.read(@output_path)
+  end
+
+  def test_existing_page_for_a_cancelled_entry_is_rewritten
+    path = write_page(NORMAL_ENTRY)
+    complete = nil
+
+    with_env("GITHUB_OUTPUT" => @output_path) do
+      capture_io { complete = existing_page_complete?(path, SKIP_ENTRY, SKIP_ENTRY["date"]) }
+    end
+
+    refute complete
+    refute File.exist?(@output_path)
+  end
+
+  def test_already_cancelled_page_is_left_alone
+    path = write_page(SKIP_ENTRY)
+    original = File.read(path)
+    complete = nil
+
+    with_env("GITHUB_OUTPUT" => @output_path) do
+      capture_io { complete = existing_page_complete?(path, SKIP_ENTRY, SKIP_ENTRY["date"]) }
+    end
+
+    assert complete
+    assert_equal original, File.read(path)
     assert_equal "event_file=#{path}\nevent_date=2027-01-06\n", File.read(@output_path)
   end
 
@@ -266,7 +293,7 @@ class GenerateEventExistingPageTest < Minitest::Test
     complete = nil
 
     with_env("GITHUB_OUTPUT" => @output_path) do
-      complete = existing_page_complete?(path, ENTRY["date"])
+      complete = existing_page_complete?(path, NORMAL_ENTRY, NORMAL_ENTRY["date"])
     end
 
     refute complete

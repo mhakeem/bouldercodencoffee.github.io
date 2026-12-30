@@ -34,7 +34,7 @@ module PublishSocialPost
     frontmatter, = Frontmatter.read(path)
     message = frontmatter["social_post"] || raise("#{path} has no social_post frontmatter field")
 
-    exit 1 unless announce(page_name(path), message, ledger:)
+    exit 1 unless announce(ledger_page(path, frontmatter), message, ledger:)
   end
 
   # @param ledger [PostedLedger]
@@ -49,7 +49,7 @@ module PublishSocialPost
       message = frontmatter["social_post"]
       next if message.nil? || past?(frontmatter["meeting_date"], now:)
 
-      failed = true unless announce(page_name(path), message, ledger:)
+      failed = true unless announce(ledger_page(path, frontmatter), message, ledger:)
     end
 
     exit 1 if failed
@@ -90,6 +90,17 @@ module PublishSocialPost
     # Frontmatter gives a date-only value as Date, which can't compare to Time.
     meeting_date = meeting_date.to_time if meeting_date.respond_to?(:to_time)
     meeting_date < now - grace
+  end
+
+  # Cancellation announcements get their own ledger key so a week that was
+  # already announced still posts the cancellation.
+  #
+  # @param path [String]
+  # @param frontmatter [Hash]
+  # @return [String]
+  def self.ledger_page(path, frontmatter)
+    name = page_name(path)
+    frontmatter["cancelled"] ? "#{name}:cancelled" : name
   end
 
   # @param path [String]

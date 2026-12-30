@@ -29,16 +29,19 @@ class PublishSocialPostTest < Minitest::Test
     @ledger ||= PostedLedger.new(File.join(@tmp, "posted.yml"))
   end
 
-  def write_page(name, meeting_date: TOMORROW, message: MESSAGE)
-    File.write(File.join(@events, "#{name}.md"), <<~PAGE)
-      ---
-      title: The Rayback
-      meeting_date: #{meeting_date}
-      social_post: #{message}
-      ---
-
-      Body.
-    PAGE
+  def write_page(name, meeting_date: TOMORROW, message: MESSAGE, cancelled: false)
+    frontmatter = [
+      "---",
+      "title: The Rayback",
+      "meeting_date: #{meeting_date}",
+      "social_post: #{message}",
+      ("cancelled: true" if cancelled),
+      "---",
+      "",
+      "Body.",
+      ""
+    ].compact.join("\n")
+    File.write(File.join(@events, "#{name}.md"), frontmatter)
   end
 
   def scan(now: Time.now)
@@ -215,5 +218,55 @@ class PublishSocialPostTest < Minitest::Test
 
     assert ledger.posted?("2099-06-09-the-rayback", :mastodon)
     refute ledger.posted?("2099-06-02-the-rayback", :mastodon)
+  end
+
+  def test_cancellation_posts_under_its_own_ledger_key_even_if_event_was_announced
+    page = "2027-01-06-the-rayback"
+    write_page(page, cancelled: true, message: "No meetup this week")
+    ledger.record(page: page, platform: :mastodon, ref: "https://example/1")
+    ledger.record(page: page, platform: :"slack:general", ref: "123.456")
+    results = [
+      PostResult.success(:mastodon, ref: "https://example/2"),
+      PostResult.success(:"slack:general", ref: "789.012")
+    ]
+
+    with_platforms(results) do |asked|
+      capture_io { scan }
+
+      assert_equal %w[mastodon slack:general], asked.call[:platforms].map(&:to_s).sort
+    end
+
+    reloaded = PostedLedger.new(File.join(@tmp, "posted.yml"))
+    assert_equal "https://example/2", reloaded.entries["#{page}:cancelled"]["mastodon"]
+    assert_equal "789.012", reloaded.entries["#{page}:cancelled"]["slack:general"]
+    assert_equal "https://example/1", reloaded.entries[page]["mastodon"]
+  end
+
+  def test_cancellation_is_skipped_once_recorded
+    page = "2027-01-06-the-rayback"
+    write_page(page, cancelled: true, message: "No meetup this week")
+    ledger.record(page: "#{page}:cancelled", platform: :mastodon, ref: "https://example/2")
+    ledger.record(page: "#{page}:cancelled", platform: :"slack:general", ref: "789.012")
+
+    called = false
+    stub = ->(_message, platforms:) { called = true }
+
+    SocialMediaServiceManager.stub(:post_to_all, stub) do
+      capture_io { scan }
+    end
+
+    refute called
+  end
+
+  def test_publish_file_uses_the_cancelled_ledger_key
+    page = "2027-01-06-the-rayback"
+    path = File.join(@events, "#{page}.md")
+    write_page(page, cancelled: true, message: "No meetup this week")
+
+    with_platforms([PostResult.success(:mastodon, ref: "https://example/2")]) do
+      capture_io { PublishSocialPost.call([path], ledger: ledger) }
+    end
+
+    assert ledger.posted?("#{page}:cancelled", :mastodon)
   end
 end

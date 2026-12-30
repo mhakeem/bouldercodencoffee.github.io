@@ -16,6 +16,7 @@ require "optparse"
 require_relative "lib/paths"
 require_relative "lib/wednesday"
 require_relative "lib/app_logger"
+require_relative "lib/frontmatter"
 require_relative "lib/mountain_time"
 require_relative "value_objects/event_details"
 require_relative "services/webcal_event_finder_service"
@@ -171,14 +172,29 @@ def write_github_output(path, date)
   File.write(ENV["GITHUB_OUTPUT"], "event_file=#{path}\nevent_date=#{date}\n", mode: "a")
 end
 
-# Leaves an existing page alone and writes the workflow outputs so a manual
-# rerun can still deploy and post missing work.
+# An existing generated page only needs rewriting when the entry is now a
+# cancellation and the page is not marked cancelled yet.
+#
+# @param entry [Hash] events.yml entry
+# @param path [String] existing page path
+# @return [Boolean]
+def cancellation_update_needed?(entry, path)
+  return false unless entry["skip"]
+
+  frontmatter, = Frontmatter.read(path)
+  frontmatter["cancelled"] != true
+end
+
+# Leaves an existing page alone unless it is a newly cancelled week, and writes
+# the workflow outputs so a manual rerun can still deploy and post missing work.
 #
 # @param path [String]
+# @param entry [Hash] events.yml entry
 # @param date [String] YYYY-MM-DD
 # @return [Boolean] true when no regeneration is needed
-def existing_page_complete?(path, date)
+def existing_page_complete?(path, entry, date)
   return false unless File.exist?(path)
+  return false if cancellation_update_needed?(entry, path)
 
   puts "#{path} already exists. Nothing to do."
   write_github_output(path, date)
@@ -201,14 +217,15 @@ def main
   missing_week!(target_date) unless entry
 
   path = event_file_path(entry["date"], entry["location"])
-  return if existing_page_complete?(path, target_date)
+  existing = File.exist?(path)
+  return if existing_page_complete?(path, entry, target_date)
 
   locations = YAML.load_file(Paths::LOCATIONS_YAML)["locations"] || {}
   input = build_event_details(entry, locations)
   content = EventContentService.new(input).generate
   written_path = write_event_file(entry, content)
 
-  puts "Generated #{written_path}"
+  puts "#{existing ? "Updated" : "Generated"} #{written_path}"
   # Consumed by the calling workflow to commit the file and stamp the meetup date.
   write_github_output(written_path, target_date)
 end

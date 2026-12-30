@@ -4,7 +4,7 @@ require "yaml"
 require_relative "paths"
 
 # Which pages reached which platform, so a re-run skips them. Keyed by page
-# basename.
+# basename, with a `:cancelled` suffix for cancellation announcements.
 class PostedLedger
   # @return [Hash] page basename => { platform => reference }
   attr_reader :entries
