@@ -17,7 +17,7 @@
             <li class="mb-2 md:mb-0"><a href="<%= relative_url "/events" %>" class="block text-coffee dark:text-coffee-light hover:text-code transition duration-300">Events</a></li>
             <li class="mb-2 md:mb-0"><a href="<%= relative_url "/about/" %>" class="block text-coffee dark:text-coffee-light hover:text-code transition duration-300">About</a></li>
             <li class="mb-2 md:mb-0">
-              <a href="<%= relative_url "/feed/events.xml" %>" class="block text-coffee dark:text-coffee-light hover:text-code transition duration-300">
+              <a href="<%= relative_url "/feed/events.xml" %>" aria-label="Events RSS feed" class="block text-coffee dark:text-coffee-light hover:text-code transition duration-300">
                 <i class="fa-solid fa-square-rss text-2xl"></i>
               </a>
             </li>
@@ -29,7 +29,7 @@
             <i class="fas fa-moon text-[10px] text-code !hidden dark:!inline"></i>
           </span>
         </button>
-        <button id="menu-toggle" class="md:hidden text-coffee dark:text-coffee-light focus:outline-none ml-4 mr-4 relative w-6 h-6">
+        <button id="menu-toggle" aria-label="Toggle menu" aria-expanded="false" class="md:hidden text-coffee dark:text-coffee-light focus:outline-none ml-4 mr-4 relative w-6 h-6">
           <span class="hamburger-line absolute h-0.5 w-6 bg-coffee dark:bg-coffee-light transform transition-all duration-300 ease-in-out"></span>
           <span class="hamburger-line absolute h-0.5 w-6 bg-coffee dark:bg-coffee-light transform transition-all duration-300 ease-in-out"></span>
           <span class="hamburger-line absolute h-0.5 w-6 bg-coffee dark:bg-coffee-light transform transition-all duration-300 ease-in-out"></span>

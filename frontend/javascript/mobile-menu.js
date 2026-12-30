@@ -36,6 +36,7 @@ class MobileMenu {
 
   openMenu() {
     this.menu.classList.remove("hidden");
+    this.menuButton.setAttribute("aria-expanded", "true");
     // Trigger reflow to ensure animation works
     this.menu.offsetHeight;
     this.menu.classList.add("show");
@@ -47,6 +48,7 @@ class MobileMenu {
 
   closeMenu() {
     this.menu.classList.remove("show");
+    this.menuButton.setAttribute("aria-expanded", "false");
 
     setTimeout(() => {
       this.menu.classList.add("hidden");
