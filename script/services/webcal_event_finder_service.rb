@@ -19,7 +19,7 @@ class WebcalEventFinderService
   attr_reader :calendar
 
   def initialize(url)
-    ics_data = download_ics(url.sub("webcal", "http"))
+    ics_data = download_ics(url.sub("webcal", "https"))
     @calendar = parse_ics(ics_data)
   end
 

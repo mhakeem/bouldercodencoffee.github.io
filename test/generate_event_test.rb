@@ -222,7 +222,7 @@ class GenerateEventBuildInputTest < Minitest::Test
     locations_with_webcal = {
       "The Rayback" => {"website" => "https://www.therayback.com/", "webcal" => "webcal://example.com/feed.ics"}
     }
-    stub_request(:get, "http://example.com/feed.ics").to_return(status: 500)
+    stub_request(:get, "https://example.com/feed.ics").to_return(status: 500)
 
     input = nil
     log = capture_log { input = build_event_details(entry, locations_with_webcal) }
@@ -238,7 +238,7 @@ class GenerateEventBuildInputTest < Minitest::Test
     locations_with_webcal = {
       "The Rayback" => {"website" => "https://www.therayback.com/", "webcal" => "webcal://example.com/feed.ics"}
     }
-    stub_request(:get, "http://example.com/feed.ics").to_return(status: 200, body: "<html>not a calendar</html>")
+    stub_request(:get, "https://example.com/feed.ics").to_return(status: 200, body: "<html>not a calendar</html>")
 
     input = nil
     log = capture_log { input = build_event_details(entry, locations_with_webcal) }

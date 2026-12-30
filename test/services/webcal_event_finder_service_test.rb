@@ -6,12 +6,12 @@ require_relative "../../script/services/webcal_event_finder_service"
 class WebcalEventFinderServiceTest < Minitest::Test
   def setup
     fixture_path = File.join(__dir__, "..", "fixtures", "rayback_food_trucks.ics")
-    stub_request(:get, "http://example.com/cal.ics").to_return(status: 200, body: File.read(fixture_path))
+    stub_request(:get, "https://example.com/cal.ics").to_return(status: 200, body: File.read(fixture_path))
     @service = WebcalEventFinderService.new("webcal://example.com/cal.ics")
   end
 
   def test_raises_webcal_fetching_error_on_a_non_success_response
-    stub_request(:get, "http://example.com/cal.ics").to_return(status: 500)
+    stub_request(:get, "https://example.com/cal.ics").to_return(status: 500)
 
     assert_raises(WebcalEventFinderService::WebcalFetchingError) do
       WebcalEventFinderService.new("webcal://example.com/cal.ics")
