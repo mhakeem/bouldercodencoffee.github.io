@@ -204,6 +204,75 @@ class PublishSocialPostTest < Minitest::Test
     refute called
   end
 
+  def test_posts_regular_meetup_just_before_meetup_day_begins_in_denver
+    page = "2026-12-30-the-rayback"
+    write_page(page, meeting_date: MountainTime.on("2026-12-30"))
+    now = (MountainTime.on("2026-12-30", hour: 0) - 1).getutc
+
+    with_platforms([PostResult.success(:mastodon)]) do
+      capture_io { scan(now: now) }
+    end
+
+    assert ledger.posted?(page, :mastodon)
+  end
+
+  def test_skips_regular_meetup_once_meetup_day_begins_in_denver
+    write_page("2026-12-30-the-rayback", meeting_date: MountainTime.on("2026-12-30"))
+    called = false
+    stub = ->(_message, platforms:) { called = true }
+
+    SocialMediaServiceManager.stub(:post_to_all, stub) do
+      capture_io { scan(now: MountainTime.on("2026-12-30", hour: 0)) }
+    end
+
+    refute called
+  end
+
+  def test_regular_meetup_cutoff_handles_daylight_saving_time
+    meeting_date = MountainTime.on("2026-03-11")
+    cutoff = MountainTime.on("2026-03-11", hour: 0)
+    assert_equal(-6 * 3600, cutoff.utc_offset)
+
+    refute PublishSocialPost.past?(meeting_date, now: cutoff - 1)
+    assert PublishSocialPost.past?(meeting_date, now: cutoff)
+  end
+
+  def test_regular_meetup_cutoff_accepts_date_only_meeting_dates
+    meeting_date = Date.new(2026, 12, 30)
+    cutoff = MountainTime.on("2026-12-30", hour: 0)
+
+    refute PublishSocialPost.past?(meeting_date, now: cutoff - 1)
+    assert PublishSocialPost.past?(meeting_date, now: cutoff)
+  end
+
+  def test_posts_cancellation_during_meetup_day
+    page = "2026-12-30-the-rayback"
+    write_page(page, meeting_date: MountainTime.on("2026-12-30"), cancelled: true, message: "No meetup this week")
+
+    with_platforms([PostResult.success(:mastodon)]) do
+      capture_io { scan(now: MountainTime.on("2026-12-30", hour: 20)) }
+    end
+
+    assert ledger.posted?("#{page}:cancelled", :mastodon)
+  end
+
+  def test_skips_cancellation_once_next_day_begins
+    write_page(
+      "2026-12-30-the-rayback",
+      meeting_date: MountainTime.on("2026-12-30"),
+      cancelled: true,
+      message: "No meetup this week"
+    )
+    called = false
+    stub = ->(_message, platforms:) { called = true }
+
+    SocialMediaServiceManager.stub(:post_to_all, stub) do
+      capture_io { scan(now: MountainTime.on("2026-12-31", hour: 0)) }
+    end
+
+    refute called
+  end
+
   def test_keeps_going_after_one_page_fails
     write_page("2099-06-02-the-rayback", message: "June 2 meetup")
     write_page("2099-06-09-the-rayback", message: "June 9 meetup")

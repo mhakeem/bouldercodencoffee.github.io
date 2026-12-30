@@ -12,6 +12,7 @@ require "bundler/setup"
 require_relative "lib/frontmatter"
 require_relative "lib/paths"
 require_relative "lib/posted_ledger"
+require_relative "lib/mountain_time"
 require_relative "services/social_media/social_media_service_manager"
 
 module PublishSocialPost
@@ -47,7 +48,8 @@ module PublishSocialPost
     Dir[File.join(dir, "*.md")].sort.each do |path|
       frontmatter, = Frontmatter.read(path)
       message = frontmatter["social_post"]
-      next if message.nil? || past?(frontmatter["meeting_date"], now:)
+      cancelled = frontmatter["cancelled"] == true
+      next if message.nil? || past?(frontmatter["meeting_date"], now:, cancelled:)
 
       failed = true unless announce(ledger_page(path, frontmatter), message, ledger:)
     end
@@ -78,18 +80,19 @@ module PublishSocialPost
     true
   end
 
-  # True when the meetup already happened, so a back catalog never posts.
+  # True once the meetup day has begun in Denver time; cancellations get the
+  # full day.
   #
-  # @param meeting_date [Time, nil]
+  # @param meeting_date [Date, Time, nil]
   # @param now [Time]
-  # @param grace [Integer]
+  # @param cancelled [Boolean]
   # @return [Boolean]
-  def self.past?(meeting_date, now:, grace: 24 * 60 * 60)
+  def self.past?(meeting_date, now:, cancelled: false)
     return false if meeting_date.nil?
 
-    # Frontmatter gives a date-only value as Date, which can't compare to Time.
-    meeting_date = meeting_date.to_time if meeting_date.respond_to?(:to_time)
-    meeting_date < now - grace
+    day = MountainTime.denver_date(meeting_date)
+    cutoff = MountainTime.on((cancelled ? day + 1 : day).iso8601, hour: 0)
+    now >= cutoff
   end
 
   # Cancellation announcements get their own ledger key so a week that was

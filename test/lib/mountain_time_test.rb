@@ -34,4 +34,24 @@ class MountainTimeTest < Minitest::Test
     assert_equal(-7 * 3600, loaded.utc_offset)
     assert_equal " 8:00 AM", loaded.strftime("%l:%M %p")
   end
+
+  def test_denver_date_keeps_a_date_value
+    assert_equal Date.new(2026, 12, 30), MountainTime.denver_date(Date.new(2026, 12, 30))
+  end
+
+  def test_denver_date_uses_the_denver_day_for_a_mountain_time
+    assert_equal Date.new(2026, 12, 30), MountainTime.denver_date(MountainTime.on("2026-12-30"))
+  end
+
+  def test_denver_date_converts_times_from_other_zones
+    time = Time.utc(2026, 12, 31, 2)
+
+    assert_equal Date.new(2026, 12, 30), MountainTime.denver_date(time)
+  end
+
+  def test_denver_date_respects_mountain_daylight_time
+    time = Time.utc(2026, 8, 20, 5)
+
+    assert_equal Date.new(2026, 8, 19), MountainTime.denver_date(time)
+  end
 end
