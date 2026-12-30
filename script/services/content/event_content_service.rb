@@ -36,7 +36,7 @@ class EventContentService
   # @return [String, nil] the AI text, or nil when it failed or ran too long
   def generate_with_ai(prompt)
     content = PlainText.replace_typographic_punctuation(ai_client.generate_content(prompt).strip)
-    return content if content.length <= Announcement::MAX_LENGTH
+    return content unless content.empty? || content.length > Announcement::MAX_LENGTH
 
     AppLogger.instance.warn \
       "EventContentService: AI output was #{content.length} chars " \

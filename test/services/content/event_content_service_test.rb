@@ -45,6 +45,18 @@ class EventContentServiceTest < Minitest::Test
     assert_equal "Generated content", content
   end
 
+  def test_falls_back_to_template_when_ai_output_is_blank
+    client = StubAiClient.new("  \n  ")
+    content = nil
+    log = capture_log do
+      content = EventContentService.new(build_event, ai_client: client).generate
+    end
+
+    assert_includes content, "The Rayback"
+    refute_empty content
+    assert_includes log, "falling back to template"
+  end
+
   def test_falls_back_to_cancellation_template_when_ai_client_raises_for_cancelled_event
     event = build_event(cancelled: true, cancellation_reason: "Thanksgiving")
     content = nil
