@@ -163,6 +163,28 @@ def write_event_file(entry, content, events_dir: Paths::EVENTS_DIR)
   path
 end
 
+# @param path [String]
+# @param date [String] YYYY-MM-DD
+def write_github_output(path, date)
+  return unless ENV["GITHUB_OUTPUT"]
+
+  File.write(ENV["GITHUB_OUTPUT"], "event_file=#{path}\nevent_date=#{date}\n", mode: "a")
+end
+
+# Leaves an existing page alone and writes the workflow outputs so a manual
+# rerun can still deploy and post missing work.
+#
+# @param path [String]
+# @param date [String] YYYY-MM-DD
+# @return [Boolean] true when no regeneration is needed
+def existing_page_complete?(path, date)
+  return false unless File.exist?(path)
+
+  puts "#{path} already exists. Nothing to do."
+  write_github_output(path, date)
+  true
+end
+
 def main
   date_override = nil
   OptionParser.new do |opts|
@@ -179,10 +201,7 @@ def main
   missing_week!(target_date) unless entry
 
   path = event_file_path(entry["date"], entry["location"])
-  if File.exist?(path)
-    puts "#{path} already exists. Nothing to do."
-    return
-  end
+  return if existing_page_complete?(path, target_date)
 
   locations = YAML.load_file(Paths::LOCATIONS_YAML)["locations"] || {}
   input = build_event_details(entry, locations)
@@ -191,9 +210,7 @@ def main
 
   puts "Generated #{written_path}"
   # Consumed by the calling workflow to commit the file and stamp the meetup date.
-  if ENV["GITHUB_OUTPUT"]
-    File.write(ENV["GITHUB_OUTPUT"], "event_file=#{written_path}\nevent_date=#{target_date}\n", mode: "a")
-  end
+  write_github_output(written_path, target_date)
 end
 
 main if __FILE__ == $PROGRAM_NAME

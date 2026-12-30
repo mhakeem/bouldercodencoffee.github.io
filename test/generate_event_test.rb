@@ -230,3 +230,52 @@ class GenerateEventBuildInputTest < Minitest::Test
     assert_match(/WARN.*webcal lookup failed/, log)
   end
 end
+
+class GenerateEventExistingPageTest < Minitest::Test
+  ENTRY = {"date" => "2027-01-06", "location" => "The Rayback"}
+
+  def setup
+    @tmp_dir = Dir.mktmpdir
+    @output_path = File.join(@tmp_dir, "github_output")
+  end
+
+  def teardown
+    FileUtils.remove_entry(@tmp_dir)
+  end
+
+  def write_page(entry)
+    write_event_file(entry, "body", events_dir: @tmp_dir)
+  end
+
+  def test_existing_page_outputs_event_file_and_date_for_reruns
+    path = write_page(ENTRY)
+    complete = nil
+    out = nil
+
+    with_env("GITHUB_OUTPUT" => @output_path) do
+      out, = capture_io { complete = existing_page_complete?(path, ENTRY["date"]) }
+    end
+
+    assert complete
+    assert_includes out, "already exists"
+    assert_equal "event_file=#{path}\nevent_date=2027-01-06\n", File.read(@output_path)
+  end
+
+  def test_missing_page_is_not_treated_as_complete
+    path = File.join(@tmp_dir, "2027-01-06-the-rayback.md")
+    complete = nil
+
+    with_env("GITHUB_OUTPUT" => @output_path) do
+      complete = existing_page_complete?(path, ENTRY["date"])
+    end
+
+    refute complete
+    refute File.exist?(@output_path)
+  end
+
+  def test_write_github_output_is_a_noop_outside_github_actions
+    with_env("GITHUB_OUTPUT" => nil) do
+      assert_nil write_github_output("/tmp/page.md", "2027-01-06")
+    end
+  end
+end
